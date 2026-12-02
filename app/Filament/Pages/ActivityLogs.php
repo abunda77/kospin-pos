@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\BlockedIp;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Filament\Forms;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Tables;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -147,6 +148,40 @@ class ActivityLogs extends Page implements HasTable
             ])
             ->actions([
                 BlockedIpResource::blockAction(),
+            ])
+            ->headerActions([
+                Tables\Actions\Action::make('clearActivity')
+                    ->label('Clear Activity')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->modalHeading('Bersihkan history log')
+                    ->modalDescription('Log yang dihapus tidak dapat dikembalikan.')
+                    ->modalSubmitActionLabel('Hapus log')
+                    ->form([
+                        Forms\Components\Select::make('scope')
+                            ->label('Yang dihapus')
+                            ->options([
+                                '30' => 'Log lebih lama dari 30 hari',
+                                '7' => 'Log lebih lama dari 7 hari',
+                                'all' => 'Semua log',
+                            ])
+                            ->default('30')
+                            ->required(),
+                    ])
+                    ->action(function (array $data): void {
+                        $query = ActivityLog::query();
+
+                        if ($data['scope'] !== 'all') {
+                            $query->where('created_at', '<', now()->subDays((int) $data['scope']));
+                        }
+
+                        $deleted = $query->delete();
+
+                        Notification::make()
+                            ->title($deleted.' baris log dihapus.')
+                            ->success()
+                            ->send();
+                    }),
             ])
             ->bulkActions([])
             ->recordUrl(null)

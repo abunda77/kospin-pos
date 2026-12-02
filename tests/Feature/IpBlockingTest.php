@@ -6,8 +6,10 @@ use App\Filament\Pages\ActivityLogs;
 use App\Filament\Resources\BlockedIpResource\Pages\CreateBlockedIp;
 use App\Filament\Resources\BlockedIpResource\Pages\ListBlockedIps;
 use App\Filament\Widgets\BlockedIpCandidates;
+use App\Filament\Widgets\WhitelistIpTable;
 use App\Models\ActivityLog;
 use App\Models\BlockedIp;
+use App\Models\IpWhitelist;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -143,6 +145,67 @@ class IpBlockingTest extends TestCase
             'ip_address' => '198.51.100.40',
             'reason' => 'Dari baris Activity',
         ]);
+    }
+
+    public function test_ip_dari_whitelist_panel_tidak_diblokir(): void
+    {
+        $blocked = $this->blockedIp('203.0.113.60');
+        IpWhitelist::create(['ip_address' => '203.0.113.60']);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.60'])->get('/')->assertOk();
+
+        $this->assertSame(0, $blocked->fresh()->hits);
+    }
+
+    public function test_ip_whitelist_dikecualikan_dari_kandidat(): void
+    {
+        $this->failureLogs('198.51.100.60', 5);
+        IpWhitelist::create(['ip_address' => '198.51.100.60']);
+
+        $this->assertTrue(ActivityLog::candidateQuery()->get()->isEmpty());
+    }
+
+    public function test_tambah_whitelist_dari_panel(): void
+    {
+        Livewire::actingAs($this->superAdmin())
+            ->test(WhitelistIpTable::class)
+            ->callTableAction('addWhitelistIp', data: [
+                'ip_address' => '203.0.113.70',
+                'note' => 'Kantor pusat',
+            ])
+            ->assertNotified();
+
+        $this->assertDatabaseHas('ip_whitelists', [
+            'ip_address' => '203.0.113.70',
+            'note' => 'Kantor pusat',
+        ]);
+    }
+
+    public function test_clear_activity_menghapus_semua_log(): void
+    {
+        $this->failureLogs('198.51.100.70', 3);
+
+        Livewire::actingAs($this->superAdmin())
+            ->test(ActivityLogs::class)
+            ->callTableAction('clearActivity', data: ['scope' => 'all'])
+            ->assertNotified();
+
+        $this->assertSame(0, ActivityLog::count());
+    }
+
+    public function test_clear_activity_dengan_scope_hari_hanya_menghapus_log_lama(): void
+    {
+        $this->failureLogs('198.51.100.71', 2);
+        ActivityLog::query()->update(['created_at' => now()->subDays(40)]);
+        $this->failureLogs('198.51.100.72', 1);
+
+        Livewire::actingAs($this->superAdmin())
+            ->test(ActivityLogs::class)
+            ->callTableAction('clearActivity', data: ['scope' => '30'])
+            ->assertNotified();
+
+        $this->assertSame(1, ActivityLog::count());
+        $this->assertSame('198.51.100.72', ActivityLog::query()->first()->ip_address);
     }
 
     public function test_halaman_activity_dapat_dirender_untuk_super_admin(): void

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\BlockedIpResource\Pages;
 
 use App\Filament\Resources\BlockedIpResource;
 use App\Filament\Widgets\BlockedIpCandidates;
+use App\Filament\Widgets\WhitelistIpTable;
 use Filament\Actions;
 use Filament\Resources\Pages\ListRecords;
 
@@ -22,6 +23,7 @@ class ListBlockedIps extends ListRecords
     {
         return [
             BlockedIpCandidates::class,
+            WhitelistIpTable::class,
         ];
     }
 

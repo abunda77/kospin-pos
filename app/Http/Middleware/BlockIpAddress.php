@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\BlockedIp;
+use App\Models\IpWhitelist;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,6 +38,11 @@ class BlockIpAddress
 
     protected function isWhitelisted(string $ip): bool
     {
-        return in_array($ip, (array) config('ip-blocking.whitelist', []), true);
+        if (in_array($ip, (array) config('ip-blocking.whitelist', []), true)) {
+            return true;
+        }
+
+        // Daftar putih yang dikelola admin dari panel Blocked IPs.
+        return in_array($ip, IpWhitelist::addresses(), true);
     }
 }

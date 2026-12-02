@@ -79,6 +79,7 @@ class ActivityLog extends Model
             ->where('status_code', '>=', 400)
             ->where('created_at', '>=', Carbon::now()->subHours($hours))
             ->whereNotIn('ip_address', BlockedIp::query()->select('ip_address'))
+            ->whereNotIn('ip_address', IpWhitelist::query()->select('ip_address'))
             ->groupBy('ip_address')
             ->havingRaw('count(*) >= ?', [$minimum])
             ->orderByDesc('failures')
