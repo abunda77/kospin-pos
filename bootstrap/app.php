@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Middleware\BlockBlacklistedIp;
+use App\Http\Middleware\BlockIpAddress;
+use App\Http\Middleware\LogActivity;
 use App\Http\Middleware\TrustProxies;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -23,6 +25,19 @@ return Application::configure(basePath: dirname(__DIR__))
         // menghabiskan kuota rate limit.
         $middleware->api(prepend: [
             BlockBlacklistedIp::class,
+        ]);
+
+        // LogActivity LEBIH DULU, BlockIpAddress di dalamnya: dengan urutan ini
+        // request yang ditolak 403 tetap tercatat di Activity (audit trail).
+        // Jangan di-prepend, karena 403 akan terjadi sebelum logger membungkus request.
+        $middleware->web(append: [
+            LogActivity::class,
+            BlockIpAddress::class,
+        ]);
+
+        $middleware->api(append: [
+            LogActivity::class,
+            BlockIpAddress::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
